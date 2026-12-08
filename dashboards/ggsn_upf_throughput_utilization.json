@@ -1,0 +1,2804 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Single-page monitoring dashboard for example environment GGSN/UPF throughput, occupancy, data health, node patterns, and capacity headroom.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": 57975,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Jumlah capacity node (dihitung sekali per node) sesuai filter Site, Node, Source.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: Gbps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT sum(capacity_gbps) AS total_capacity_gbps FROM scope_nodes",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Capacity",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Total throughput seluruh node pada jam lengkap terakhir. Sparkline mengikuti time range dan filter, dan berhenti di jam lengkap terakhir supaya jam yang datanya belum lengkap tidak menurunkan angka. Jam lengkap = jam terbaru dengan jumlah node melapor tertinggi di time range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: Gbps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT monitoring_time, sum(throughput_gbps) AS current_throughput_gbps\nFROM scoped\nWHERE monitoring_time <= (SELECT t FROM last_hour)\nGROUP BY monitoring_time\nORDER BY monitoring_time",
+          "refId": "A"
+        }
+      ],
+      "title": "Current Throughput",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "SUM(throughput) / SUM(capacity) x 100 pada jam lengkap terakhir; sparkline mengikuti time range dan berhenti di jam tersebut. 70% hanya indikator visual, bukan threshold resmi.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT monitoring_time,\n       sum(throughput_gbps) / nullIf(sum(capacity_gbps), 0) * 100 AS overall_occupancy_pct\nFROM scoped\nWHERE monitoring_time <= (SELECT t FROM last_hour)\nGROUP BY monitoring_time\nORDER BY monitoring_time",
+          "refId": "A"
+        }
+      ],
+      "title": "Overall Occupancy",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Occupancy tertinggi dari satu node pada satu jam di time range terpilih. Nilai 70% hanya indikator visual, bukan threshold resmi.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_01' AS source,\n            ggsn_thp\n        FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_02' AS source,\n            ggsn_thp\n        FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_03' AS source,\n            ggsn_thp\n        FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n      AND throughput_gbps IS NOT NULL\n)\nSELECT max(occupancy_pct) AS peak_occupancy_pct\nFROM scoped\nWHERE occupancy_pct IS NOT NULL",
+          "refId": "A"
+        }
+      ],
+      "title": "Peak Occupancy",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Kelengkapan data pada jam terbaru yang sudah ada datanya (Latest Data), bukan pada jam lengkap. Completeness di bawah 100% berarti sebagian node belum melapor; Missing Node menyebut node-nya. Last Complete Hour = jam yang dipakai stat dan tabel di dashboard ini. Expected Nodes mengikuti filter Site, Node, dan Source.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Completeness"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 100
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 14,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_01' AS source,\n            ggsn_thp\n        FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_02' AS source,\n            ggsn_thp\n        FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n        SELECT\n            toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n            trim(ggsn) AS ggsn,\n            'SOURCE_03' AS source,\n            ggsn_thp\n        FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n      AND throughput_gbps IS NOT NULL\n),\nexpected AS\n(\n    SELECT ggsn\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n),\nlatest AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM scoped\n),\nreporting AS\n(\n    SELECT uniqExact(ggsn) AS n\n    FROM scoped\n    WHERE monitoring_time = (SELECT t FROM latest)\n),\nmissing AS\n(\n    SELECT arrayStringConcat(arraySort(groupArray(ggsn)), ', ') AS nodes\n    FROM expected\n    WHERE ggsn NOT IN (SELECT ggsn FROM scoped WHERE monitoring_time = (SELECT t FROM latest))\n)\nSELECT\n    if((SELECT count() FROM scoped) = 0, 'No data', formatDateTime((SELECT t FROM latest), '%Y-%m-%d %H:%M')) AS `Latest Data`,\n    (SELECT n FROM reporting) AS `Nodes Reporting`,\n    (SELECT count() FROM expected) AS `Expected Nodes`,\n    round((SELECT n FROM reporting) / nullIf((SELECT count() FROM expected), 0) * 100, 1) AS `Completeness`,\n    if((SELECT nodes FROM missing) = '', 'None', (SELECT nodes FROM missing)) AS `Missing Node`,\n    if((SELECT count() FROM scoped) = 0, 'No data', formatDateTime((SELECT t FROM last_hour), '%Y-%m-%d %H:%M')) AS `Last Complete Hour`\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Data Health",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Capacity, throughput, dan occupancy site SITE_01 pada jam lengkap terakhir, jam yang sama dengan panel Current Throughput dan Overall Occupancy sehingga jumlah ketiga site sama dengan headline. Jam lengkap = jam terbaru dengan jumlah node melapor tertinggi di time range. NULL tidak diubah menjadi 0.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Throughput"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Occupancy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 9
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT\n    sum(capacity_gbps) AS Capacity,\n    sum(throughput_gbps) AS Throughput,\n    sum(throughput_gbps) / nullIf(sum(capacity_gbps), 0) * 100 AS Occupancy\nFROM scoped\nWHERE site = 'SITE_01'\n  AND monitoring_time = (SELECT t FROM last_hour)",
+          "refId": "A"
+        }
+      ],
+      "title": "SITE_01 Overview",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Capacity, throughput, dan occupancy site SITE_02 pada jam lengkap terakhir, jam yang sama dengan panel Current Throughput dan Overall Occupancy sehingga jumlah ketiga site sama dengan headline. Jam lengkap = jam terbaru dengan jumlah node melapor tertinggi di time range. NULL tidak diubah menjadi 0.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Throughput"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Occupancy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 9
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT\n    sum(capacity_gbps) AS Capacity,\n    sum(throughput_gbps) AS Throughput,\n    sum(throughput_gbps) / nullIf(sum(capacity_gbps), 0) * 100 AS Occupancy\nFROM scoped\nWHERE site = 'SITE_02'\n  AND monitoring_time = (SELECT t FROM last_hour)",
+          "refId": "A"
+        }
+      ],
+      "title": "SITE_02 Overview",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Capacity, throughput, dan occupancy site SITE_03 pada jam lengkap terakhir, jam yang sama dengan panel Current Throughput dan Overall Occupancy sehingga jumlah ketiga site sama dengan headline. Jam lengkap = jam terbaru dengan jumlah node melapor tertinggi di time range. NULL tidak diubah menjadi 0.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Throughput"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Occupancy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 9
+      },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT\n    sum(capacity_gbps) AS Capacity,\n    sum(throughput_gbps) AS Throughput,\n    sum(throughput_gbps) / nullIf(sum(capacity_gbps), 0) * 100 AS Occupancy\nFROM scoped\nWHERE site = 'SITE_03'\n  AND monitoring_time = (SELECT t FROM last_hour)",
+          "refId": "A"
+        }
+      ],
+      "title": "SITE_03 Overview",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Trend throughput Gbps per site (SITE_01, SITE_02, SITE_03) sampai jam lengkap terakhir. Jam yang datanya belum lengkap tidak digambar, supaya keterlambatan data tidak terlihat seperti penurunan trafik.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "suffix: Gbps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 0,
+        "y": 14
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT monitoring_time, site, sum(throughput_gbps) AS throughput_gbps\nFROM scoped_all\nWHERE monitoring_time <= (SELECT t FROM last_hour)\nGROUP BY monitoring_time, site\nORDER BY monitoring_time",
+          "refId": "A"
+        }
+      ],
+      "title": "Throughput Trend by Site",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Occupancy per GGSN/UPF sepanjang time range. Menampilkan 23 node sesuai capacity mapping dan filter Site, Node, Source. Garis 70% hanya indikator visual.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 4,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 14
+      },
+      "id": 10,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "queryType": "timeseries",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT monitoring_time, ggsn, occupancy_pct\nFROM scoped\nWHERE occupancy_pct IS NOT NULL\nORDER BY monitoring_time, ggsn",
+          "refId": "A"
+        }
+      ],
+      "title": "GGSN Occupancy Trend",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Nilai non-NULL terbaru tiap node di time range; kolom Data Time = jam data node tersebut. Karena tiap node memakai data terbarunya, jamnya bisa berbeda antar baris dan dengan headline. Headroom = capacity - throughput. Occupancy 70%+ ditandai merah (indikator visual).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "THP"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Occupancy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Headroom"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 16,
+        "x": 0,
+        "y": 23
+      },
+      "id": 12,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Occupancy"
+          }
+        ]
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT * FROM\n(\n    SELECT\n        ggsn AS \"GGSN / UPF\",\n        argMax(site, monitoring_time) AS \"Site\",\n        argMax(source, monitoring_time) AS \"Source\",\n        argMax(capacity_gbps, monitoring_time) AS \"Capacity\",\n        argMax(throughput_gbps, monitoring_time) AS \"THP\",\n        argMax(occupancy_pct, monitoring_time) AS \"Occupancy\",\n        argMax(capacity_gbps - throughput_gbps, monitoring_time) AS \"Headroom\",\n        formatDateTime(max(monitoring_time), '%Y-%m-%d %H:%M') AS \"Data Time\"\n    FROM scoped\n    GROUP BY ggsn\n\n    UNION ALL\n\n    SELECT\n        ggsn,\n        site,\n        node_source,\n        capacity_gbps,\n        CAST(NULL AS Nullable(Float64)),\n        CAST(NULL AS Nullable(Float64)),\n        CAST(NULL AS Nullable(Float64)),\n        'No data'\n    FROM scope_nodes\n    WHERE ggsn NOT IN (SELECT ggsn FROM scoped)\n)\nORDER BY \"Occupancy\" DESC NULLS LAST, \"GGSN / UPF\"",
+          "refId": "A"
+        }
+      ],
+      "title": "GGSN / UPF Detail (latest data per node)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "10 node dengan occupancy tertinggi pada time range terpilih. 70% hanya indikator visual.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 23
+      },
+      "id": 11,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.8,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "ggsn",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        ggsn_thp\n    FROM example_db.upf_source_a_hourly\n\n        UNION ALL\n\n    SELECT\n        toDateTime(date) + toIntervalHour(toUInt32(hour)) AS monitoring_time,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    )\n    GROUP BY monitoring_time, ggsn, source\n),\nunified AS\n(\n    SELECT\n        r.monitoring_time,\n        c.site,\n        r.ggsn,\n        c.node_source AS source,\n        r.ggsn_thp / 1000.0 AS throughput_gbps,\n        c.capacity_gbps,\n        (r.ggsn_thp / 1000.0) / c.capacity_gbps * 100 AS occupancy_pct\n    FROM raw_data r\n    INNER JOIN capacity c ON r.ggsn = c.ggsn AND r.source = c.node_source\n),\nscoped_all AS\n(\n    SELECT *\n    FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n),\nscoped AS\n(\n    SELECT * FROM scoped_all WHERE throughput_gbps IS NOT NULL\n),\nhour_counts AS\n(\n    SELECT monitoring_time, uniqExact(ggsn) AS n\n    FROM scoped\n    GROUP BY monitoring_time\n),\nlast_hour AS\n(\n    SELECT max(monitoring_time) AS t\n    FROM hour_counts\n    WHERE n = (SELECT max(n) FROM hour_counts)\n)\nSELECT ggsn, max(occupancy_pct) AS peak_occupancy_pct\nFROM scoped\nGROUP BY ggsn\nORDER BY peak_occupancy_pct DESC\nLIMIT 10",
+          "refId": "A"
+        }
+      ],
+      "title": "Top 10 Peak Occupancy (teritinggi pada rentang waktu)",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Occupancy maksimum per jam-dalam-sehari (00-23) pada time range terpilih. Untuk rentang lebih dari 24 jam, nilai = maksimum dari semua hari pada jam tersebut. Hijau makin tua = occupancy makin tinggi; merah mulai 70% hanya indikator visual. Sel kosong = tidak ada data (NULL, tidak dianggap 0).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background"
+            },
+            "inspect": false
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E3F4E7",
+                "value": null
+              },
+              {
+                "color": "#A9DDB6",
+                "value": 20
+              },
+              {
+                "color": "#5FBF7E",
+                "value": 40
+              },
+              {
+                "color": "#2E8F57",
+                "value": 55
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h00"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "00"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h01"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "01"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h02"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "02"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h03"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "03"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h04"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "04"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h05"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "05"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h06"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "06"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h07"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "07"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h08"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "08"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h09"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "09"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h10"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "10"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h11"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "11"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h12"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "12"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h13"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "13"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h14"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "14"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h15"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "15"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h16"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "16"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h17"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "17"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h18"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "18"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h19"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "19"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h20"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "20"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h21"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "21"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h22"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "22"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h23"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "23"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E3F4E7",
+                      "value": null
+                    },
+                    {
+                      "color": "#A9DDB6",
+                      "value": 20
+                    },
+                    {
+                      "color": "#5FBF7E",
+                      "value": 40
+                    },
+                    {
+                      "color": "#2E8F57",
+                      "value": 55
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "id": 13,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\nscope_nodes AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity\n    WHERE site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND node_source IN (${source:singlequote})\n),\nraw_data AS\n(\n    SELECT monitoring_time, ggsn, source, max(ggsn_thp) AS ggsn_thp\n    FROM\n    (\n      SELECT toDateTime(date)+toIntervalHour(toUInt32(hour)) AS monitoring_time, trim(ggsn) AS ggsn, 'SOURCE_01' AS source, ggsn_thp FROM example_db.ggsn_source_a_hourly\n      UNION ALL\n      SELECT toDateTime(date)+toIntervalHour(toUInt32(hour)) AS monitoring_time, trim(ggsn) AS ggsn, 'SOURCE_02' AS source, ggsn_thp FROM example_db.upf_source_a_hourly\n      UNION ALL\n      SELECT toDateTime(date)+toIntervalHour(toUInt32(hour)) AS monitoring_time, trim(ggsn) AS ggsn, 'SOURCE_03' AS source, ggsn_thp FROM example_db.ggsn_source_b_hourly\n    ) GROUP BY monitoring_time, ggsn, source\n), unified AS\n(\n    SELECT r.monitoring_time,c.site,r.ggsn,c.node_source AS source,r.ggsn_thp/1000.0 AS throughput_gbps,c.capacity_gbps,(r.ggsn_thp/1000.0)/c.capacity_gbps*100 AS occupancy_pct\n    FROM raw_data r INNER JOIN capacity c ON r.ggsn=c.ggsn\n), scoped AS\n(\n    SELECT * FROM unified\n    WHERE $__timeFilter(monitoring_time)\n      AND site IN (${site:singlequote})\n      AND ggsn IN (${node:singlequote})\n      AND source IN (${source:singlequote})\n      AND throughput_gbps IS NOT NULL\n)\nSELECT * FROM\n(\n    SELECT ggsn AS `Node`, site AS `Site`, maxIf(occupancy_pct, toHour(monitoring_time) = 0) AS `h00`, maxIf(occupancy_pct, toHour(monitoring_time) = 1) AS `h01`, maxIf(occupancy_pct, toHour(monitoring_time) = 2) AS `h02`, maxIf(occupancy_pct, toHour(monitoring_time) = 3) AS `h03`, maxIf(occupancy_pct, toHour(monitoring_time) = 4) AS `h04`, maxIf(occupancy_pct, toHour(monitoring_time) = 5) AS `h05`, maxIf(occupancy_pct, toHour(monitoring_time) = 6) AS `h06`, maxIf(occupancy_pct, toHour(monitoring_time) = 7) AS `h07`, maxIf(occupancy_pct, toHour(monitoring_time) = 8) AS `h08`, maxIf(occupancy_pct, toHour(monitoring_time) = 9) AS `h09`, maxIf(occupancy_pct, toHour(monitoring_time) = 10) AS `h10`, maxIf(occupancy_pct, toHour(monitoring_time) = 11) AS `h11`, maxIf(occupancy_pct, toHour(monitoring_time) = 12) AS `h12`, maxIf(occupancy_pct, toHour(monitoring_time) = 13) AS `h13`, maxIf(occupancy_pct, toHour(monitoring_time) = 14) AS `h14`, maxIf(occupancy_pct, toHour(monitoring_time) = 15) AS `h15`, maxIf(occupancy_pct, toHour(monitoring_time) = 16) AS `h16`, maxIf(occupancy_pct, toHour(monitoring_time) = 17) AS `h17`, maxIf(occupancy_pct, toHour(monitoring_time) = 18) AS `h18`, maxIf(occupancy_pct, toHour(monitoring_time) = 19) AS `h19`, maxIf(occupancy_pct, toHour(monitoring_time) = 20) AS `h20`, maxIf(occupancy_pct, toHour(monitoring_time) = 21) AS `h21`, maxIf(occupancy_pct, toHour(monitoring_time) = 22) AS `h22`, maxIf(occupancy_pct, toHour(monitoring_time) = 23) AS `h23`\nFROM scoped\nGROUP BY ggsn, site\n\n    UNION ALL\n\n    SELECT ggsn, site,\n    CAST(NULL AS Nullable(Float64)) AS `h00`,\n    CAST(NULL AS Nullable(Float64)) AS `h01`,\n    CAST(NULL AS Nullable(Float64)) AS `h02`,\n    CAST(NULL AS Nullable(Float64)) AS `h03`,\n    CAST(NULL AS Nullable(Float64)) AS `h04`,\n    CAST(NULL AS Nullable(Float64)) AS `h05`,\n    CAST(NULL AS Nullable(Float64)) AS `h06`,\n    CAST(NULL AS Nullable(Float64)) AS `h07`,\n    CAST(NULL AS Nullable(Float64)) AS `h08`,\n    CAST(NULL AS Nullable(Float64)) AS `h09`,\n    CAST(NULL AS Nullable(Float64)) AS `h10`,\n    CAST(NULL AS Nullable(Float64)) AS `h11`,\n    CAST(NULL AS Nullable(Float64)) AS `h12`,\n    CAST(NULL AS Nullable(Float64)) AS `h13`,\n    CAST(NULL AS Nullable(Float64)) AS `h14`,\n    CAST(NULL AS Nullable(Float64)) AS `h15`,\n    CAST(NULL AS Nullable(Float64)) AS `h16`,\n    CAST(NULL AS Nullable(Float64)) AS `h17`,\n    CAST(NULL AS Nullable(Float64)) AS `h18`,\n    CAST(NULL AS Nullable(Float64)) AS `h19`,\n    CAST(NULL AS Nullable(Float64)) AS `h20`,\n    CAST(NULL AS Nullable(Float64)) AS `h21`,\n    CAST(NULL AS Nullable(Float64)) AS `h22`,\n    CAST(NULL AS Nullable(Float64)) AS `h23`\n    FROM scope_nodes\n    WHERE ggsn NOT IN (SELECT ggsn FROM scoped)\n)\nORDER BY `Site`, `Node`",
+          "refId": "A"
+        }
+      ],
+      "title": "Node × Hour Occupancy Heatmap",
+      "type": "table"
+    }
+  ],
+  "preload": false,
+  "refresh": "5m",
+  "schemaVersion": 40,
+  "tags": [
+    "SERVICE_06",
+    "GGSN",
+    "UPF",
+    "Throughput",
+    "Occupancy",
+    "ClickHouse"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": [
+            "$__all"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "label": "Site",
+        "multi": true,
+        "name": "site",
+        "options": [
+          {
+            "selected": false,
+            "text": "SITE_01",
+            "value": "SITE_01"
+          },
+          {
+            "selected": false,
+            "text": "SITE_02",
+            "value": "SITE_02"
+          },
+          {
+            "selected": false,
+            "text": "SITE_03",
+            "value": "SITE_03"
+          }
+        ],
+        "query": "SITE_01,SITE_02,SITE_03",
+        "type": "custom"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "Node mengikuti Site",
+        "includeAll": true,
+        "label": "Node",
+        "multi": true,
+        "name": "node",
+        "options": [],
+        "query": "SELECT ggsn FROM (\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 70.0 AS capacity_gbps\n    UNION ALL SELECT 'NODE_02', 'SITE_01', 70.0\n    UNION ALL SELECT 'NODE_03', 'SITE_01', 70.0\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 70.0\n    UNION ALL SELECT 'NODE_05', 'SITE_01', 120.0\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 50.0\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 57.0\n    UNION ALL SELECT 'NODE_11', 'SITE_01', 360.0\n    UNION ALL SELECT 'NODE_12', 'SITE_01', 300.0\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 19.0\n    UNION ALL SELECT 'NODE_07', 'SITE_02', 70.0\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 70.0\n    UNION ALL SELECT 'NODE_09', 'SITE_02', 70.0\n    UNION ALL SELECT 'NODE_06', 'SITE_02', 120.0\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 125.0\n    UNION ALL SELECT 'NODE_15', 'SITE_02', 57.0\n    UNION ALL SELECT 'NODE_16', 'SITE_02', 240.0\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 300.0\n    UNION ALL SELECT 'NODE_18', 'SITE_02', 19.0\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 360.0\n    UNION ALL SELECT 'NODE_14', 'SITE_03', 171.0\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 405.0\n    UNION ALL SELECT 'NODE_22', 'SITE_03', 360.0\n) WHERE site IN (${site:singlequote}) ORDER BY ggsn",
+        "refresh": 1,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": [
+            "$__all"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "label": "Source",
+        "multi": true,
+        "name": "source",
+        "options": [
+          {
+            "selected": false,
+            "text": "SOURCE_01",
+            "value": "SOURCE_01"
+          },
+          {
+            "selected": false,
+            "text": "SOURCE_02",
+            "value": "SOURCE_02"
+          },
+          {
+            "selected": false,
+            "text": "SOURCE_03",
+            "value": "SOURCE_03"
+          }
+        ],
+        "query": "SOURCE_01,SOURCE_02,SOURCE_03",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "GGSN / UPF Throughput Utilization Monitoring",
+  "uid": "ggsn-upf-throughput-utilization",
+  "version": 26,
+  "weekStart": "",
+  "__inputs": [
+    {
+      "name": "DS_CLICKHOUSE",
+      "label": "ClickHouse",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "grafana-clickhouse-datasource",
+      "pluginName": "ClickHouse"
+    }
+  ]
+}

@@ -1,0 +1,2239 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Weekly peak monitoring untuk 23 node GGSN/UPF terdaftar. Periode tetap: tujuh hari kalender lengkap sebelum hari ini (H-7 sampai H-1), hari berjalan tidak dihitung, time range dashboard tidak dipakai. Peak harian = nilai tertinggi per jam dalam hari itu; Weekly Peak = tertinggi dari tujuh peak harian. Nilai kosong tetap NULL, tidak diubah menjadi 0.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 58627,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "GGSN / UPF Throughput Utilization",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/ggsn-upf-throughput-utilization"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Per Service APN",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/ggsn-upf-service-apn"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Per Gi-LAN",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/ggsn-upf-glan"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Jumlah node terdaftar (maksimal 23) sesuai filter Site. Berdasarkan 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1), mengikuti filter Site.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n)\nSELECT count() AS total_nodes FROM capacity\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Nodes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Jumlah node yang punya data minimal satu hari pada H-7 sampai H-1. Selisih dengan Total Nodes = node yang sama sekali belum mengirim data. Berdasarkan 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1), mengikuti filter Site.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nraw_data AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\ndaily_peak AS\n(\n    SELECT\n        r.ggsn,\n        r.data_date,\n        max(r.ggsn_thp / 1000.0) AS daily_peak\n    FROM raw_data r\n    INNER JOIN capacity c\n        ON r.ggsn = c.ggsn\n       AND r.source = c.node_source\n    WHERE r.ggsn_thp IS NOT NULL\n    GROUP BY r.ggsn, r.data_date\n),\nweekly_peak AS\n(\n    SELECT\n        ggsn,\n        max(daily_peak) AS weekly_peak,\n        count() AS n_days\n    FROM daily_peak\n    WHERE data_date >= toDate(now()) - 7\n    GROUP BY ggsn\n)\nSELECT count() AS reporting_nodes FROM weekly_peak\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Reporting Nodes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Node dengan weekly peak throughput tertinggi. Berdasarkan 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1), mengikuti filter Site.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Result$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nraw_data AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\ndaily_peak AS\n(\n    SELECT\n        r.ggsn,\n        r.data_date,\n        max(r.ggsn_thp / 1000.0) AS daily_peak\n    FROM raw_data r\n    INNER JOIN capacity c\n        ON r.ggsn = c.ggsn\n       AND r.source = c.node_source\n    WHERE r.ggsn_thp IS NOT NULL\n    GROUP BY r.ggsn, r.data_date\n),\nweekly_peak AS\n(\n    SELECT\n        ggsn,\n        max(daily_peak) AS weekly_peak,\n        count() AS n_days\n    FROM daily_peak\n    WHERE data_date >= toDate(now()) - 7\n    GROUP BY ggsn\n)\nSELECT concat(toString(round(w.weekly_peak, 2)), ' Gbps  ·  ', w.ggsn) AS Result\nFROM weekly_peak w\nORDER BY w.weekly_peak DESC, w.ggsn\nLIMIT 1\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Highest Weekly THP",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Node dengan weekly peak occupancy tertinggi (throughput dibagi capacity node). Warna merah mulai 70% hanya indikator visual. Berdasarkan 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1), mengikuti filter Site.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?%",
+                "result": {
+                  "color": "dark-red",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Result$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nraw_data AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\ndaily_peak AS\n(\n    SELECT\n        r.ggsn,\n        r.data_date,\n        max((r.ggsn_thp / 1000.0) / c.capacity_gbps * 100.0) AS daily_peak\n    FROM raw_data r\n    INNER JOIN capacity c\n        ON r.ggsn = c.ggsn\n       AND r.source = c.node_source\n    WHERE r.ggsn_thp IS NOT NULL\n    GROUP BY r.ggsn, r.data_date\n),\nweekly_peak AS\n(\n    SELECT\n        ggsn,\n        max(daily_peak) AS weekly_peak,\n        count() AS n_days\n    FROM daily_peak\n    WHERE data_date >= toDate(now()) - 7\n    GROUP BY ggsn\n)\nSELECT concat(toString(round(w.weekly_peak, 2)), '%  ·  ', w.ggsn) AS Result\nFROM weekly_peak w\nORDER BY w.weekly_peak DESC, w.ggsn\nLIMIT 1\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Highest Occupancy",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "id": 5,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "**Legenda** &nbsp;·&nbsp; <span style='background:#5a2a8a;color:#fff;padding:1px 8px;border-radius:3px'>★ ungu</span> = hari dengan peak tertinggi untuk node itu dalam seminggu &nbsp;·&nbsp; <span style='background:#a8201a;color:#fff;padding:1px 8px;border-radius:3px'>merah</span> = occupancy 70% atau lebih (indikator visual) &nbsp;·&nbsp; sel kosong = tidak ada data (bukan 0)<br>Periode: 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1). Tabel mengabaikan time range dashboard; filter Site berlaku.",
+        "mode": "markdown"
+      },
+      "pluginVersion": "11.4.0",
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Node melapor = node yang punya data pada hari itu; Node lengkap 24 jam = node dengan 24 jam data. Hijau = semua node terdaftar terhitung, oranye = ada yang kurang. Hari dengan oranye bisa membuat peak harian terlalu rendah, jadi baca peak di hari tersebut dengan hati-hati. Berdasarkan 7 hari kalender lengkap sebelum hari ini (H-7 sampai H-1), mengikuti filter Site.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Metric"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 280
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-7"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d7}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-6"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d6}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-5"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d5}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-4"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d4}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d3}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d2}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-1"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d1}"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^(\\d+) / \\1$",
+                      "result": {
+                        "color": "dark-green",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^\\d+ / \\d+$",
+                      "result": {
+                        "color": "dark-orange",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 6,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": []
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nday_stats AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        uniqExactIf(hour, ggsn_thp IS NOT NULL) AS n_hours\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        uniqExactIf(hour, ggsn_thp IS NOT NULL) AS n_hours\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        uniqExactIf(hour, ggsn_thp IS NOT NULL) AS n_hours\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\nbase_days AS\n(\n    SELECT s.ggsn AS gk, s.data_date AS dd, s.n_hours AS nh\n    FROM capacity c\n    INNER JOIN day_stats s\n        ON c.ggsn = s.ggsn\n       AND c.node_source = s.source\n)\nSELECT\n    'Node melapor' AS Metric,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 7 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-7`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 6 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-6`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 5 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-5`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 4 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-4`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 3 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-3`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 2 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-2`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 1 AND nh > 0)), ' / ', toString((SELECT count() FROM capacity))) AS `H-1`\nFROM base_days\n\nUNION ALL\n\nSELECT\n    'Node lengkap 24 jam' AS Metric,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 7 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-7`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 6 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-6`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 5 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-5`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 4 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-4`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 3 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-3`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 2 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-2`,\n    concat(toString(uniqExactIf(gk, dd = toDate(now()) - 1 AND nh >= 24)), ' / ', toString((SELECT count() FROM capacity))) AS `H-1`\nFROM base_days\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Kelengkapan Data per Hari",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Peak throughput harian per node (Gbps). Sel ungu bertanda ★ = hari dengan nilai tertinggi untuk node tersebut dalam seminggu; jika sama di beberapa hari, semuanya ditandai. Weekly Peak = nilai tertinggi dari tujuh peak harian. Headroom = capacity dikurangi Weekly Peak. Sel kosong = tidak ada data (bukan 0).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "SITE_01": {
+                        "color": "dark-blue",
+                        "index": 0
+                      },
+                      "SITE_03": {
+                        "color": "dark-orange",
+                        "index": 2
+                      },
+                      "SITE_02": {
+                        "color": "dark-green",
+                        "index": 1
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Node"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Weekly Peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Headroom"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: Gbps"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-7"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d7}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-6"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d6}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-5"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d5}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-4"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d4}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d3}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d2}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-1"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d1}"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 25,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Site"
+          },
+          {
+            "desc": false,
+            "displayName": "Node"
+          }
+        ]
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nraw_data AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\ndaily_peak AS\n(\n    SELECT\n        r.ggsn,\n        r.data_date,\n        max(r.ggsn_thp / 1000.0) AS daily_peak\n    FROM raw_data r\n    INNER JOIN capacity c\n        ON r.ggsn = c.ggsn\n       AND r.source = c.node_source\n    WHERE r.ggsn_thp IS NOT NULL\n    GROUP BY r.ggsn, r.data_date\n),\nweekly_peak AS\n(\n    SELECT\n        ggsn,\n        max(daily_peak) AS weekly_peak,\n        count() AS n_days\n    FROM daily_peak\n    WHERE data_date >= toDate(now()) - 7\n    GROUP BY ggsn\n),\ndaily_pivot AS\n(\n    SELECT\n        ggsn,\n        if(countIf(data_date = toDate(now()) - 7) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 7)) AS n7,\n        if(countIf(data_date = toDate(now()) - 6) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 6)) AS n6,\n        if(countIf(data_date = toDate(now()) - 5) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 5)) AS n5,\n        if(countIf(data_date = toDate(now()) - 4) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 4)) AS n4,\n        if(countIf(data_date = toDate(now()) - 3) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 3)) AS n3,\n        if(countIf(data_date = toDate(now()) - 2) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 2)) AS n2,\n        if(countIf(data_date = toDate(now()) - 1) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 1)) AS n1\n    FROM daily_peak\n    GROUP BY ggsn\n)\nSELECT\n    c.site AS Site,\n    c.ggsn AS Node,\n    c.capacity_gbps AS Capacity,\n    if(isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(Float64)), w.weekly_peak) AS `Weekly Peak`,\n    if(isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(Float64)), c.capacity_gbps - w.weekly_peak) AS Headroom,\n    if(isNull(p.n7) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n7 = w.weekly_peak, '★ ', ''), toString(round(p.n7, 2)))) AS `H-7`,\n    if(isNull(p.n6) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n6 = w.weekly_peak, '★ ', ''), toString(round(p.n6, 2)))) AS `H-6`,\n    if(isNull(p.n5) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n5 = w.weekly_peak, '★ ', ''), toString(round(p.n5, 2)))) AS `H-5`,\n    if(isNull(p.n4) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n4 = w.weekly_peak, '★ ', ''), toString(round(p.n4, 2)))) AS `H-4`,\n    if(isNull(p.n3) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n3 = w.weekly_peak, '★ ', ''), toString(round(p.n3, 2)))) AS `H-3`,\n    if(isNull(p.n2) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n2 = w.weekly_peak, '★ ', ''), toString(round(p.n2, 2)))) AS `H-2`,\n    if(isNull(p.n1) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n1 = w.weekly_peak, '★ ', ''), toString(round(p.n1, 2)))) AS `H-1`\nFROM capacity c\nLEFT JOIN weekly_peak w ON c.ggsn = w.ggsn\nLEFT JOIN daily_pivot p ON c.ggsn = p.ggsn\nORDER BY c.site, c.ggsn",
+          "refId": "A"
+        }
+      ],
+      "title": "Weekly Peak Throughput (Gbps)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "${DS_CLICKHOUSE}"
+      },
+      "description": "Peak occupancy harian per node = throughput dibagi capacity node. Sel ungu bertanda ★ = hari dengan occupancy tertinggi untuk node tersebut dalam seminggu; jika sama di beberapa hari, semuanya ditandai. Sel merah = 70% atau lebih (indikator visual, bukan threshold resmi). Sel kosong = tidak ada data (bukan 0).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "SITE_01": {
+                        "color": "dark-blue",
+                        "index": 0
+                      },
+                      "SITE_03": {
+                        "color": "dark-orange",
+                        "index": 2
+                      },
+                      "SITE_02": {
+                        "color": "dark-green",
+                        "index": 1
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Node"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Weekly Peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green"
+                    },
+                    {
+                      "color": "red",
+                      "value": 70
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-7"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d7}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-6"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d6}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-5"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d5}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-4"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d4}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d3}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d2}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "H-1"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "${d1}"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "transparent",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "pattern": "^★.*",
+                      "result": {
+                        "color": "dark-purple",
+                        "index": 0
+                      }
+                    },
+                    "type": "regex"
+                  },
+                  {
+                    "options": {
+                      "pattern": "^(?:[7-9][0-9]|[1-9][0-9]{2,})(?:\\.[0-9]+)?$",
+                      "result": {
+                        "color": "dark-red",
+                        "index": 1
+                      }
+                    },
+                    "type": "regex"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 25,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "id": 8,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": false,
+            "displayName": "Site"
+          },
+          {
+            "desc": false,
+            "displayName": "Node"
+          }
+        ]
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "${DS_CLICKHOUSE}"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "WITH capacity_all AS\n(\n    SELECT 'NODE_01' AS ggsn, 'SITE_01' AS site, 50.0 AS capacity_gbps, 'SOURCE_01' AS node_source\n    UNION ALL SELECT 'NODE_02', 'SITE_02', 60.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_03', 'SITE_03', 70.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_04', 'SITE_01', 80.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_05', 'SITE_02', 90.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_19', 'SITE_01', 230.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_10', 'SITE_01', 140.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_11', 'SITE_02', 150.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_12', 'SITE_03', 160.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_13', 'SITE_01', 170.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_07', 'SITE_01', 110.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_08', 'SITE_02', 120.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_09', 'SITE_03', 130.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_06', 'SITE_03', 100.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_20', 'SITE_02', 240.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_15', 'SITE_03', 190.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_16', 'SITE_01', 200.0, 'SOURCE_01'\n    UNION ALL SELECT 'NODE_17', 'SITE_02', 210.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_18', 'SITE_03', 220.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_23', 'SITE_02', 270.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_14', 'SITE_02', 180.0, 'SOURCE_02'\n    UNION ALL SELECT 'NODE_21', 'SITE_03', 250.0, 'SOURCE_03'\n    UNION ALL SELECT 'NODE_22', 'SITE_01', 260.0, 'SOURCE_01'\n),\ncapacity AS\n(\n    SELECT ggsn, site, capacity_gbps, node_source\n    FROM capacity_all\n    WHERE site IN (${site:singlequote})\n),\nraw_data AS\n(\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_01' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_02' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.upf_source_a_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n\n    UNION ALL\n\n    SELECT\n        toDate(date) AS data_date,\n        trim(ggsn) AS ggsn,\n        'SOURCE_03' AS source,\n        max(ggsn_thp) AS ggsn_thp\n    FROM example_db.ggsn_source_b_hourly\n    WHERE toDate(date) >= toDate(now()) - 7\n      AND toDate(date) < toDate(now())\n    GROUP BY data_date, ggsn\n),\ndaily_peak AS\n(\n    SELECT\n        r.ggsn,\n        r.data_date,\n        max((r.ggsn_thp / 1000.0) / c.capacity_gbps * 100.0) AS daily_peak\n    FROM raw_data r\n    INNER JOIN capacity c\n        ON r.ggsn = c.ggsn\n       AND r.source = c.node_source\n    WHERE r.ggsn_thp IS NOT NULL\n    GROUP BY r.ggsn, r.data_date\n),\nweekly_peak AS\n(\n    SELECT\n        ggsn,\n        max(daily_peak) AS weekly_peak,\n        count() AS n_days\n    FROM daily_peak\n    WHERE data_date >= toDate(now()) - 7\n    GROUP BY ggsn\n),\ndaily_pivot AS\n(\n    SELECT\n        ggsn,\n        if(countIf(data_date = toDate(now()) - 7) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 7)) AS n7,\n        if(countIf(data_date = toDate(now()) - 6) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 6)) AS n6,\n        if(countIf(data_date = toDate(now()) - 5) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 5)) AS n5,\n        if(countIf(data_date = toDate(now()) - 4) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 4)) AS n4,\n        if(countIf(data_date = toDate(now()) - 3) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 3)) AS n3,\n        if(countIf(data_date = toDate(now()) - 2) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 2)) AS n2,\n        if(countIf(data_date = toDate(now()) - 1) = 0, CAST(NULL, 'Nullable(Float64)'), maxIf(daily_peak, data_date = toDate(now()) - 1)) AS n1\n    FROM daily_peak\n    GROUP BY ggsn\n)\nSELECT\n    c.site AS Site,\n    c.ggsn AS Node,\n    if(isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(Float64)), w.weekly_peak) AS `Weekly Peak`,\n    if(isNull(p.n7) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n7 = w.weekly_peak, '★ ', ''), toString(round(p.n7, 2)))) AS `H-7`,\n    if(isNull(p.n6) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n6 = w.weekly_peak, '★ ', ''), toString(round(p.n6, 2)))) AS `H-6`,\n    if(isNull(p.n5) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n5 = w.weekly_peak, '★ ', ''), toString(round(p.n5, 2)))) AS `H-5`,\n    if(isNull(p.n4) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n4 = w.weekly_peak, '★ ', ''), toString(round(p.n4, 2)))) AS `H-4`,\n    if(isNull(p.n3) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n3 = w.weekly_peak, '★ ', ''), toString(round(p.n3, 2)))) AS `H-3`,\n    if(isNull(p.n2) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n2 = w.weekly_peak, '★ ', ''), toString(round(p.n2, 2)))) AS `H-2`,\n    if(isNull(p.n1) OR isNull(w.n_days) OR w.n_days = 0, CAST(NULL AS Nullable(String)), concat(if(p.n1 = w.weekly_peak, '★ ', ''), toString(round(p.n1, 2)))) AS `H-1`\nFROM capacity c\nLEFT JOIN weekly_peak w ON c.ggsn = w.ggsn\nLEFT JOIN daily_pivot p ON c.ggsn = p.ggsn\nORDER BY c.site, c.ggsn",
+          "refId": "A"
+        }
+      ],
+      "title": "Weekly Peak Occupancy (%)",
+      "type": "table"
+    }
+  ],
+  "preload": false,
+  "refresh": "1h",
+  "schemaVersion": 40,
+  "tags": [
+    "GGSN",
+    "UPF",
+    "Weekly Peak",
+    "Core PS"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": [
+            "$__all"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "label": "Site",
+        "multi": true,
+        "name": "site",
+        "options": [
+          {
+            "selected": false,
+            "text": "SITE_01",
+            "value": "SITE_01"
+          },
+          {
+            "selected": false,
+            "text": "SITE_02",
+            "value": "SITE_02"
+          },
+          {
+            "selected": false,
+            "text": "SITE_03",
+            "value": "SITE_03"
+          }
+        ],
+        "query": "SITE_01,SITE_02,SITE_03",
+        "type": "custom"
+      },
+      {
+        "current": {
+          "text": "Sel 1 Des",
+          "value": "Sel 1 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 7 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-7",
+        "name": "d7",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 7 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Rab 2 Des",
+          "value": "Rab 2 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 6 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-6",
+        "name": "d6",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 6 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Kam 3 Des",
+          "value": "Kam 3 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 5 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-5",
+        "name": "d5",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 5 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Jum 4 Des",
+          "value": "Jum 4 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 4 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-4",
+        "name": "d4",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 4 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Sab 5 Des",
+          "value": "Sab 5 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 3 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-3",
+        "name": "d3",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 3 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Min 6 Des",
+          "value": "Min 6 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 2 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-2",
+        "name": "d2",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 2 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "Sen 7 Des",
+          "value": "Sen 7 Des"
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "${DS_CLICKHOUSE}"
+        },
+        "definition": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 1 AS d)",
+        "hide": 2,
+        "includeAll": false,
+        "label": "H-1",
+        "name": "d1",
+        "options": [],
+        "query": "SELECT concat(arrayElement(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], toDayOfWeek(d)), ' ', toString(toDayOfMonth(d)), ' ', arrayElement(['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], toMonth(d))) AS label FROM (SELECT toDate(now()) - 1 AS d)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": true,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "GGSN & UPF Weekly Peak Monitoring",
+  "uid": "ggsn-upf-weekly-peak",
+  "version": 10,
+  "weekStart": "monday",
+  "__inputs": [
+    {
+      "name": "DS_CLICKHOUSE",
+      "label": "ClickHouse",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "grafana-clickhouse-datasource",
+      "pluginName": "ClickHouse"
+    }
+  ]
+}
